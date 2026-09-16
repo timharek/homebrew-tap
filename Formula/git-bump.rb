@@ -1,8 +1,8 @@
 class GitBump < Formula
   desc "Easily tag new versions (semver) with git."
   homepage "https://src.timharek.no/tim/git-bump"
-  url "https://src.timharek.no/tim/git-bump/archive/v0.2.0.tar.gz"
-  sha256 "0a80f20464a76611faa7d0cdf848c179f3746cdff2f9fd8e31aee5ef44677d1a"
+  url "https://src.timharek.no/tim/git-bump/archive/v0.4.0.tar.gz"
+  sha256 "b24f25f069a9009b8d21d13496f9141df94d8f03dd24fc5f1b9e02962ddfd582"
   license "GPLv3" 
 
   depends_on "go" => :build
