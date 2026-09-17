@@ -1,0 +1,117 @@
+#!/usr/bin/env -S usage bash
+#USAGE about "Bumps Formula/*.rb to the newest tag on src.timharek.no, keeping url and sha256 in sync"
+#USAGE flag "-n --dry-run" help="Show what would change, write nothing"
+#USAGE flag "-f --force" help="Recompute sha256 even when the version is unchanged"
+#USAGE flag "-c --commit" help="Commit the updated formulas"
+#USAGE flag "--check" help="Exit 1 if any formula is behind upstream, write nothing"
+#USAGE flag "--json" help="Machine-readable report on stdout, writes nothing"
+#USAGE arg "[formula]" var=#true help="Formula names, default: every formula in Formula/"
+set -euo pipefail
+
+forge=${FORGE_URL:-https://src.timharek.no}
+formula_dir=$(cd "$(dirname "$0")/../Formula" && pwd)
+
+dry_run=${usage_dry_run:-false}
+force=${usage_force:-false}
+commit=${usage_commit:-false}
+check=${usage_check:-false}
+json=${usage_json:-false}
+
+die() {
+  echo "bump: $*" >&2
+  exit 1
+}
+# With --json the report is the only thing that belongs on stdout.
+say() { if [ "$json" = true ]; then echo "$@" >&2; else echo "$@"; fi; }
+
+if [ "$json" = true ]; then
+  [ "$commit" = true ] && die "--json cannot be combined with --commit"
+  dry_run=true
+fi
+
+# var=#true args come back as one shell-quoted string ("migadu yr", "'two words'"),
+# which this unwraps into the positional list.
+selected=()
+[ -n "${usage_formula:-}" ] && eval "set -- $usage_formula" && selected=("$@")
+files=()
+if [ "${#selected[@]}" -eq 0 ]; then
+  for f in "$formula_dir"/*.rb; do files+=("$f"); done
+else
+  for n in "${selected[@]}"; do
+    f="$formula_dir/${n%.rb}.rb"
+    [ -f "$f" ] || die "no such formula: $f"
+    files+=("$f")
+  done
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+results=()
+updated=()
+versions=()
+behind=0
+for file in "${files[@]}"; do
+  name=$(basename "$file" .rb)
+  url=$(sed -nE 's/^[[:space:]]*url "(.*)"/\1/p' "$file")
+  sha=$(sed -nE 's/^[[:space:]]*sha256 "(.*)"/\1/p' "$file")
+  [ -n "$url" ] || die "$name: no url in $file"
+
+  # The project name comes from the formula's own url, so a repo renamed
+  # upstream needs one hand edit here and nothing else.
+  project=$(printf '%s' "$url" | sed -nE 's#.*/([^/]+)/archive/.*#\1#p')
+  current=$(printf '%s' "$url" | sed -nE 's#.*/archive/v?([^/]+)\.tar\.gz$#\1#p')
+  [ -n "$project" ] && [ -n "$current" ] || die "$name: cannot parse project/version from url: $url"
+
+  latest=$(curl -fsS "$forge/api/v1/repos/tim/$project/tags?limit=1" | jq -r '.[0].name')
+  [ -n "$latest" ] && [ "$latest" != null ] || die "$name: no tags for $project at $forge"
+  latest=${latest#v}
+
+  version=$current
+  status=current
+  if [ "$latest" != "$current" ] || [ "$force" = true ]; then
+    archive="$tmp/$name.tar.gz"
+    curl -fsSL "$forge/tim/$project/archive/v$latest.tar.gz" -o "$archive"
+    # An error page arrives as a 200 with a body, and its hash would get
+    # recorded as if it were a release.
+    tar tzf "$archive" >/dev/null 2>&1 || die "$name: v$latest is not a valid tarball"
+
+    version=$latest
+    url="$forge/tim/$project/archive/v$latest.tar.gz"
+    sha=$(shasum -a 256 "$archive" | awk '{print $1}')
+    say "$name: $current -> $latest"
+    say "  url    $url"
+    say "  sha256 $sha"
+
+    if [ "$dry_run" = true ] || [ "$check" = true ]; then
+      status=behind
+      behind=1
+    else
+      sed -i.bak -E "s#^([[:space:]]*url )\".*\"#\1\"$url\"#" "$file"
+      sed -i.bak -E "s#^([[:space:]]*sha256 )\".*\"#\1\"$sha\"#" "$file"
+      rm -f "$file.bak"
+      updated+=("$file")
+      versions+=("$name v$latest")
+      status=updated
+    fi
+  else
+    say "$name: $current (up to date)"
+  fi
+
+  results+=("$(jq -cn --arg f "$name" --arg v "$version" --arg u "$url" --arg s "$sha" --arg st "$status" \
+    '{formula: $f, version: $v, url: $u, sha256: $s, status: $st}')")
+done
+
+if [ "$json" = true ]; then
+  printf '%s\n' "${results[@]}" | jq -s '.'
+fi
+
+if [ "$check" = true ]; then
+  exit "$behind"
+fi
+
+if [ "$commit" = true ] && [ "${#updated[@]}" -gt 0 ]; then
+  msg=$(printf '%s && ' "${versions[@]}")
+  git add "${updated[@]}"
+  git commit -m "${msg% && }"
+fi

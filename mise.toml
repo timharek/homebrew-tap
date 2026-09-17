@@ -1,0 +1,11 @@
+# scripts/bump needs `usage` to parse its #USAGE spec and jq for the report;
+# macOS ships neither.
+[tools]
+jq = "1.8.2"
+usage = "6.9.1"
+
+[tasks.bump]
+description = "Point tap formulas at the newest tag published upstream"
+# `file` marks this a script task, which is what makes mise parse its #USAGE
+# spec; a `run` string runs the same code with the flags silently ignored.
+file = "scripts/bump"
