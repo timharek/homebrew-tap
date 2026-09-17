@@ -1,8 +1,8 @@
 class Migadu < Formula
   desc "CLI tool for interacting with Migadu"
   homepage "https://src.timharek.no/tim/migadu"
-  url "https://src.timharek.no/tim/migadu/archive/v0.0.1.tar.gz"
-  sha256 "a45e2b430c18ce61f666ce10e33469f1ffda8eea3a9d855cff9c89c99b2b17df"
+  url "https://src.timharek.no/tim/migadu/archive/v0.1.1.tar.gz"
+  sha256 "9677846ca18620352eb5c3d31d17681cb33d1f54b490e773148610e2212f65f8"
   license "GPLv3" 
 
   depends_on "go" => :build

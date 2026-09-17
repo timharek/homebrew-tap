@@ -1,8 +1,8 @@
 class Yr < Formula
   desc "CLI tool for checking weather"
   homepage "https://src.timharek.no/tim/yr"
-  url "https://src.timharek.no/tim/yr/archive/v1.1.0.tar.gz"
-  sha256 "239c4811a5844c814fc798d9a10b0f4712887e60a1cba8166df0ebafde85f2a1"
+  url "https://src.timharek.no/tim/yr/archive/v1.1.1.tar.gz"
+  sha256 "292fe4054bfce0b050291abd3bca1462598709bc95d74e7ae1bebee5df61c1ca"
   license "GPLv3"
   deprecate! date: "2026-02-23", because: "it has been replaced by https://src.timharek.no/tim/lyn"
 
